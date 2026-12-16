@@ -82,7 +82,8 @@ export function GmRoomPage() {
   const genreSelect = state.phase === "genreSelect" ? state.genreSelect : null;
 
   return (
-    <main className="grid min-h-full grid-rows-[auto_1fr_auto] bg-slate-900 text-slate-100">
+    <main className="grid h-full grid-rows-[auto_1fr_auto] bg-slate-900 text-slate-100">
+      {/* 画面の高さに固定し、フッターの進行ボタンを常に見せる。はみ出す中身は中段だけがスクロールする */}
       <ConnectionBanner connected={state.connected} />
       <Confetti burst={latestPopup?.id ?? 0} />
 
@@ -97,7 +98,7 @@ export function GmRoomPage() {
         </div>
       </header>
 
-      <div className={`grid gap-6 px-8 py-6 ${focus ? "grid-cols-1" : "grid-cols-[1fr_380px]"}`}>
+      <div className={`grid min-h-0 gap-6 overflow-y-auto px-8 py-6 ${focus ? "grid-cols-1" : "grid-cols-[1fr_380px]"}`}>
         <section className="flex flex-col gap-6">
           {state.phase === "lobby" && (
             <div className="grid grid-cols-[auto_1fr] gap-8">
@@ -192,8 +193,10 @@ export function GmRoomPage() {
           )}
         </section>
 
-        {!focus && <aside>
-          <Card tone="dark" title={showParticipants ? "参加者" : "ランキング"} icon={showParticipants ? Users : Crown} className="sticky top-6">
+        {/* 右カラムは高さを持たず左の問題に合わせる。人数が多いと一覧の中だけがスクロールする */}
+        {!focus && <aside className="relative min-h-0">
+          <Card tone="dark" title={showParticipants ? "参加者" : "ランキング"} icon={showParticipants ? Users : Crown} className="absolute inset-0 flex flex-col">
+            <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
             {showParticipants ? (
               <ul className="space-y-2">
                 {state.participants.map((p) => (
@@ -205,6 +208,7 @@ export function GmRoomPage() {
                 {state.participants.length === 0 && <li className="text-slate-400">QRコードを読み取って参加してもらいましょう</li>}
               </ul>
             ) : <Leaderboard entries={state.leaderboard} tone="dark" compact specialties={specialties} showUnchosen={genreSet} />}
+            </div>
           </Card>
         </aside>}
       </div>
