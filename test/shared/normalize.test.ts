@@ -12,7 +12,7 @@ describe("normalizeAnswer", () => {
     expect(normalizeAnswer("ﾘﾝｺﾞ")).toBe("りんご");
   });
   it("converts full-width alphanumerics to half-width", () => {
-    expect(normalizeAnswer("ＡＢＣ１２３")).toBe("ABC123");
+    expect(normalizeAnswer("ＡＢＣ１２３")).toBe("abc123");
   });
   it("unifies long vowel marks", () => {
     expect(normalizeAnswer("コーヒー")).toBe("こーひー");
@@ -21,6 +21,16 @@ describe("normalizeAnswer", () => {
   });
   it("composes combining dakuten", () => {
     expect(normalizeAnswer("が")).toBe("が");
+  });
+  it("ignores letter case", () => {
+    expect(normalizeAnswer("ChatGPT")).toBe("chatgpt");
+    expect(normalizeAnswer("ＭＣＰ")).toBe("mcp");
+  });
+  it("ignores spaces and middle dots inside the answer", () => {
+    expect(normalizeAnswer("Chat GPT")).toBe("chatgpt");
+    expect(normalizeAnswer("GitHub　Copilot")).toBe("githubcopilot");
+    expect(normalizeAnswer("プロンプト・インジェクション")).toBe("ぷろんぷといんじぇくしょん");
+    expect(normalizeAnswer("ﾌﾟﾛﾝﾌﾟﾄ･ｲﾝｼﾞｪｸｼｮﾝ")).toBe("ぷろんぷといんじぇくしょん");
   });
   it("keeps kanji unchanged", () => {
     expect(normalizeAnswer("林檎")).toBe("林檎");

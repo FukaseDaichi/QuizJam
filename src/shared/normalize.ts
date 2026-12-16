@@ -10,7 +10,10 @@ function katakanaToHiragana(s: string): string {
 export function normalizeAnswer(text: string): string {
   // NFKC: 全角英数→半角、半角カナ→全角カナ、結合濁点→合成済み
   let s = text.normalize("NFKC");
-  s = s.replace(/^[\s　]+|[\s　]+$/g, "");
+  // 空白（語の間も）と中黒は無視する（「Chat GPT」「プロンプト・インジェクション」）
+  s = s.replace(/[\s　・]+/g, "");
+  // 英字の大文字・小文字は区別しない（スマホでは「chatgpt」と打つ人が多い）
+  s = s.toLowerCase();
   s = katakanaToHiragana(s);
   s = s.replace(LONG_VOWEL, "ー");
   return s;
