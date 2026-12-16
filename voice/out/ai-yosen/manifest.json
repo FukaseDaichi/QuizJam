@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "set": "ai-yosen",
+  "entries": {
+    "Q01": {
+      "hash": "8dfce74cac7dedc0ddc420dc3bcfd7d802cdb2034ff09700d59fe3751c7ba155",
+      "durationMs": 18530,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:45:01.045Z"
+    },
+    "Q02": {
+      "hash": "49fbc000a449f724ad4b80e6628324916222abe2880e2d73f6ac7634442d464b",
+      "durationMs": 16620,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:45:00.137Z"
+    },
+    "Q03": {
+      "hash": "db12058aa02b833681f5b45a4d42432d130450448897b08623d0568cf46da1c6",
+      "durationMs": 18990,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:45:56.421Z"
+    },
+    "Q04": {
+      "hash": "9919876fe092254e7b245452b2b187d1d2c1c0ff8176d8b79e5f920ed3224dd7",
+      "durationMs": 16980,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:45:57.709Z"
+    },
+    "Q05": {
+      "hash": "519bf605367ded169fef5a98301b285ccf3d16f99424cb130b76e5e0e9715e19",
+      "durationMs": 20780,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:46:24.459Z"
+    },
+    "Q06": {
+      "hash": "a8c5ba277701bef45a1088ca33e3f7fd6908587aaaf040ab674f0ebf424be91e",
+      "durationMs": 28840,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:46:06.294Z"
+    },
+    "Q07": {
+      "hash": "725b1d0c561f05aa78a7f6bf1a820fba22873838251f54d89beb321ff847bafc",
+      "durationMs": 23490,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:46:26.493Z"
+    },
+    "Q08": {
+      "hash": "17ca0b9e3c2601ebcda38708043c19c7054be83360b26f4528fd72b417d655a4",
+      "durationMs": 27280,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:46:32.976Z"
+    },
+    "Q09": {
+      "hash": "65779ccd94ec8886fcf57cc44a698c0b2cd2412e5f01aab5cbc4dcfccaa70359",
+      "durationMs": 29240,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:46:34.823Z"
+    },
+    "Q10": {
+      "hash": "d0ca089d5894bbf5df9fa2f3c992ab6dd59acbd490ea2328ea986c6229b38ffe",
+      "durationMs": 28990,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:46:41.918Z"
+    },
+    "Q11": {
+      "hash": "8ba89f02565cf344e4c94050e2ad991e278881500ba11e1c2744130c71a82c97",
+      "durationMs": 26440,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:46:43.158Z"
+    },
+    "Q12": {
+      "hash": "a3c22b7eacc118d067da5ea46123e8983cd3162d7539a920820250e1a457e36a",
+      "durationMs": 22430,
+      "voice": "Kore",
+      "model": "gemini-3.8-flash-tts",
+      "generatedAt": "2026-12-16T01:46:49.256Z"
+    }
+  }
+}
