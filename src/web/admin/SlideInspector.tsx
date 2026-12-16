@@ -7,6 +7,7 @@ import { MAX_JUDGE_NOTE_LENGTH } from "../../shared/validateQuestionSet";
 import type { IntroSlide, Question, QuestionSetMode, QuestionSettings, TimerMode } from "../../shared/types";
 import { MAX_CHARS_PER_SECOND, MIN_CHARS_PER_SECOND } from "../../shared/validateQuestionSet";
 import { shuffleAnagram } from "../../shared/anagram";
+import { readsAloud } from "../../shared/buzzer";
 import { Button } from "../components/Button";
 import { Field, SectionTitle, inputClass, textareaClass } from "./fields";
 import { ImageField } from "./ImageField";
@@ -21,6 +22,7 @@ export function TitleInspector({ name, mode, coverImageUrl, slideBackground, set
   onName: (v: string) => void; onMode: (v: QuestionSetMode) => void; onCover: (v: string | undefined) => void; onSlideBackground: (v: string | undefined) => void; onSettings: (s: QuestionSettings) => void;
 }) {
   const buzzer = mode === "buzzer";
+  const reading = mode === "reading";
   return (
     <div className="flex flex-col gap-5">
       <Field label="企画名">
@@ -31,6 +33,7 @@ export function TitleInspector({ name, mode, coverImageUrl, slideBackground, set
           {(Object.keys(MODE_LABELS) as QuestionSetMode[]).map((m) => <option key={m} value={m}>{MODE_LABELS[m]}</option>)}
         </select>
         {buzzer && <p className="mt-1 text-xs font-normal text-slate-500">問題文が GM 画面に一文字ずつ表示され、参加者はスマホのボタンで早押しして口頭で答えます。正解・不正解は GM が判定します</p>}
+        {reading && <p className="mt-1 text-xs font-normal text-slate-500">GM の「読み上げ開始」で問題文が GM 画面に一文字ずつ表示され（問読み音声があれば流れ）、参加者はスマホで答えを入力します。読み上げ中でも答えられ、判定は自動です。固定カウントダウンは読み終わってから数えます</p>}
       </Field>
       {buzzer && genreCounts.length > 0 && (
         <div className="text-sm font-bold text-slate-300">
@@ -64,7 +67,7 @@ export function TitleInspector({ name, mode, coverImageUrl, slideBackground, set
           )}
           <div className="grid grid-cols-2 gap-3">
             {!buzzer && (
-              <Field label="秒数">
+              <Field label="秒数" hint={reading && settings.timerMode === "fixed" ? "読み終わってから" : undefined}>
                 <input type="number" min={0} value={settings.timerSeconds} onChange={(e) => onSettings({ ...settings, timerSeconds: num(e.target.value) })} className={inputClass} disabled={settings.timerMode === "none"} />
               </Field>
             )}
@@ -73,7 +76,7 @@ export function TitleInspector({ name, mode, coverImageUrl, slideBackground, set
                 <input type="number" min={1} value={settings.maxAttempts ?? ""} onChange={(e) => onSettings({ ...settings, maxAttempts: e.target.value === "" ? null : Number(e.target.value) })} className={inputClass} />
               </Field>
             )}
-            {buzzer && (
+            {(buzzer || reading) && (
               <Field label="読み上げ速度" hint="文字/秒">
                 <input type="number" min={MIN_CHARS_PER_SECOND} max={MAX_CHARS_PER_SECOND} value={settings.charsPerSecond} onChange={(e) => onSettings({ ...settings, charsPerSecond: num(e.target.value) })} className={inputClass} />
               </Field>
@@ -124,6 +127,7 @@ export function QuestionInspector({ question, index, mode, baseSettings, passphr
   const removeAnswer = (i: number) => onChange({ answers: answers.length === 1 ? [""] : answers.filter((_, j) => j !== i) });
   const primary = answers[0]?.trim() ?? "";
   const buzzer = mode === "buzzer";
+  const aloud = readsAloud(mode);
 
   return (
     <div className="flex flex-col gap-5">
@@ -145,7 +149,7 @@ export function QuestionInspector({ question, index, mode, baseSettings, passphr
         </button>
       </div>
 
-      {buzzer ? (
+      {aloud ? (
         <div>
           <Field label="問題文（読み上げる文章）" hint={question.audio ? "問読み音声に合わせて GM 画面に表示される。参加者には見せない" : "GM 画面に一文字ずつ表示される。参加者には見せない"}>
             {/* 音声のタイミング表は問題文の 1 文字ごとに作ってあるので、音声を付けたまま問題文は変えられない */}
@@ -209,6 +213,12 @@ function OverridesPanel({ index, mode, voiced, overrides, base, onChange }: {
   };
   const timerMode = o.timerMode ?? base.timerMode;
   const buzzer = mode === "buzzer";
+  const cpsField = (
+    <Field label="読み上げ速度" hint={`共通: ${base.charsPerSecond}`}>
+      <input type="number" min={MIN_CHARS_PER_SECOND} max={MAX_CHARS_PER_SECOND} value={o.charsPerSecond ?? ""} placeholder={String(base.charsPerSecond)}
+        onChange={(e) => (e.target.value === "" ? set({}, ["charsPerSecond"]) : set({ charsPerSecond: Number(e.target.value) }))} className={inputClass} />
+    </Field>
+  );
 
   return (
     <div className="rounded-xl border border-slate-700">
@@ -224,12 +234,7 @@ function OverridesPanel({ index, mode, voiced, overrides, base, onChange }: {
               onChange={(e) => (e.target.value === "" ? set({}, ["basePoints"]) : set({ basePoints: Number(e.target.value) }))} className={inputClass} />
           </Field>
           {/* 音声付きの問題は音声のタイミング表で文字を出すので、読み上げ速度は効かない */}
-          {!voiced && (
-            <Field label="読み上げ速度" hint={`共通: ${base.charsPerSecond}`}>
-              <input type="number" min={MIN_CHARS_PER_SECOND} max={MAX_CHARS_PER_SECOND} value={o.charsPerSecond ?? ""} placeholder={String(base.charsPerSecond)}
-                onChange={(e) => (e.target.value === "" ? set({}, ["charsPerSecond"]) : set({ charsPerSecond: Number(e.target.value) }))} className={inputClass} />
-            </Field>
-          )}
+          {!voiced && cpsField}
           {active && (
             <button type="button" onClick={() => onChange(undefined)} className="col-span-2 self-start text-xs font-bold text-slate-400 underline hover:text-slate-200">上書きをすべて解除</button>
           )}
@@ -261,6 +266,8 @@ function OverridesPanel({ index, mode, voiced, overrides, base, onChange }: {
               {[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}回まで</option>)}
             </select>
           </Field>
+          {/* 問読み: 音声付きの問題は音声のタイミング表で文字を出すので、読み上げ速度は効かない */}
+          {mode === "reading" && !voiced && cpsField}
           {active && (
             <button type="button" onClick={() => onChange(undefined)} className="self-start text-xs font-bold text-slate-400 underline hover:text-slate-200">上書きをすべて解除</button>
           )}

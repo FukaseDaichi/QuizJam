@@ -335,6 +335,11 @@ export class Room extends DurableObject<Env> {
         engine.startReading(now);
         this.save();
         this.broadcastBuzzer();
+        // 問読みモードは読み上げ開始で締切が決まる（読み終わり＋秒数）
+        if (engine.mode === "reading") {
+          this.broadcast({ type: "deadlineSet", deadlineAt: engine.deadlineAt });
+          await this.armDeadline(engine.deadlineAt);
+        }
         return;
       }
       case "issueJudgePairing": {

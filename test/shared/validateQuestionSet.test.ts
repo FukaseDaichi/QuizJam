@@ -130,6 +130,20 @@ describe("validateQuestionSetInput buzzer mode", () => {
   });
 });
 
+describe("validateQuestionSetInput reading mode", () => {
+  it("keeps mode reading, requires a prompt, keeps the audio and hint, and drops genre and judgeNote", () => {
+    const audio = { url: "/api/audio/a.mp3", revealAtMs: [0, 100, 200] };
+    const v = validateQuestionSetInput({ ...base, mode: "reading", questions: [{ prompt: "あいう", answers: ["え"], hint: "ひんと", audio, genre: "動物", judgeNote: "メモ" }] });
+    if ("error" in v) throw new Error(v.error);
+    expect(v.mode).toBe("reading");
+    expect(v.questions[0]).toMatchObject({ prompt: "あいう", hint: "ひんと", audio });
+    expect(v.questions[0].genre).toBeUndefined();
+    expect(v.questions[0].judgeNote).toBeUndefined();
+    expect(validateQuestionSetInput({ ...base, mode: "reading", questions: [{ prompt: "", answers: ["富士山"], imageUrl: "/api/images/a.webp" }] }))
+      .toEqual({ error: "questions[0].prompt is required" });
+  });
+});
+
 describe("validateQuestionSetInput judgeNote", () => {
   const buzzerSet = (q: Record<string, unknown>, mode = "buzzer") => validateQuestionSetInput({ ...base, mode, questions: [{ prompt: "あいう", answers: ["え"], ...q }] });
   const note = (v: ReturnType<typeof buzzerSet>) => ("error" in v ? v.error : v.questions[0].judgeNote);

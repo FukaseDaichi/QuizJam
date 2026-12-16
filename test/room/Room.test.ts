@@ -1206,3 +1206,71 @@ describe("Room DO genre mode", () => {
     expect(st.genreSelect).toBeNull();
   });
 });
+
+describe("Room DO reading mode", () => {
+  const PROMPT = "日本で一番高い山は何でしょう？";   // 15 文字
+  async function setup(code: string) {
+    const set = await createQuestionSet(testEnv.DB, {
+      name: "問読み", mode: "reading",
+      settings: { ...DEFAULT_SETTINGS, timerMode: "fixed", timerSeconds: 1, charsPerSecond: 30 },
+      questions: [
+        { id: "r1", type: "anagram", prompt: PROMPT, answers: ["富士山"], hint: "静岡" },
+        { id: "r2", type: "anagram", prompt: "二番目は？", answers: ["北岳"] },
+      ],
+    });
+    await initRoom(code);
+    const gm = await connect(code, "gm-token");
+    await gm.waitFor("state");
+    const p1 = await join(code, "みさき");
+    const p2 = await join(code, "たろう");
+    const c1 = await connect(code, p1.participantToken);
+    const c2 = await connect(code, p2.participantToken);
+    await c1.waitFor("state"); await c2.waitFor("state");
+    await startGame(gm, set.id);
+    const qsGm = await gm.waitFor("questionStarted");
+    const qs1 = await c1.waitFor("questionStarted");
+    await c2.waitFor("questionStarted");
+    return { gm, p1, p2, c1, c2, qsGm, qs1 };
+  }
+
+  it("hides the prompt from players, waits for startReading, then sets the deadline from the end of reading", async () => {
+    const { gm, c1, qsGm, qs1 } = await setup("READ01");
+    expect(qsGm.question).toMatchObject({ mode: "reading", prompt: PROMPT, deadlineAt: null });
+    expect(qs1.question).toMatchObject({ mode: "reading", prompt: "", hint: "静岡", deadlineAt: null });
+    expect((await c1.waitFor("buzzerUpdated")).buzzer.status).toBe("ready");
+
+    c1.send({ type: "answer", text: "富士山" });
+    expect((await c1.waitFor("error")).code).toBe("not_reading");
+    c1.send({ type: "buzz" });
+    expect((await c1.waitFor("error")).code).toBe("not_in_question");
+
+    gm.send({ type: "startReading" });
+    const reading = await c1.waitFor("buzzerUpdated", (m) => m.buzzer.status === "reading");
+    const dl = await c1.waitFor("deadlineSet");
+    // 15 文字 ÷ 30 文字/秒 = 0.5 秒で読み終わり、そこから 1 秒
+    expect(dl.deadlineAt).toBe(reading.buzzer.readingStartedAt! + 500 + 1000);
+    await gm.waitFor("deadlineSet");
+  });
+
+  it("scores answers during reading by rank and closes when everyone has answered", async () => {
+    const { gm, c1, c2 } = await setup("READ02");
+    gm.send({ type: "startReading" });
+    await c1.waitFor("deadlineSet");
+    c1.send({ type: "answer", text: "富士山" });
+    expect(await c1.waitFor("answerResult")).toMatchObject({ correct: true, correctRank: 1, points: 150 });
+    c2.send({ type: "answer", text: "ふじさん" });
+    expect(await c2.waitFor("answerResult")).toMatchObject({ correct: false });
+    c2.send({ type: "answer", text: "富士山" });
+    expect(await c2.waitFor("answerResult")).toMatchObject({ correct: true, correctRank: 2, points: 130 });
+    const closed = await gm.waitFor("questionClosed");
+    expect(closed.result.results.map((r) => r.points)).toEqual([150, 130]);
+  });
+
+  it("closes the question on the deadline alarm", async () => {
+    const { gm } = await setup("READ03");
+    gm.send({ type: "startReading" });
+    await gm.waitFor("deadlineSet");
+    expect(await runDurableObjectAlarm(stubFor("READ03"))).toBe(true);
+    expect((await gm.waitFor("questionClosed")).result.answers).toEqual(["富士山"]);
+  });
+});

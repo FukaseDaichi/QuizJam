@@ -70,6 +70,10 @@ export function GmRoomPage() {
   // 結果表示中に解説画像があれば、問題画像と出題文の代わりに解説画像だけを映す
   const explanationImageUrl = state.phase === "questionResult" ? state.questionResult?.explanationImageUrl : undefined;
   const buzzerMode = q?.mode === "buzzer";
+  // 問読み: 早押しと同じく GM 画面に一文字ずつ出し、参加者はスマホで文字入力して答える
+  const readingMode = q?.mode === "reading";
+  // 固定カウントダウンは読み終わってから数えるので、読み上げ中は秒数で止めて見せる
+  const readingTimerCap = readingMode && state.settings.effective?.timerMode === "fixed" ? state.settings.effective.timerSeconds : undefined;
   const buzzer = state.buzzer;
   // ジャンル制のときだけ、右カラムに各自の得意ジャンルを出す
   const genreSet = state.genres !== null;
@@ -129,6 +133,12 @@ export function GmRoomPage() {
             <Card tone={light ? "light" : "dark"} className="flex flex-1 flex-col" style={q.background ? { backgroundColor: q.background, borderColor: q.background } : undefined}>
               {buzzerMode && state.phase === "question" ? (
                 <BuzzerQuestion question={q} buzzer={buzzer} clockOffsetMs={state.clockOffsetMs} light={light} imageHeight={imageHeight} />
+              ) : readingMode && state.phase === "question" ? (
+                <>
+                  <BuzzerQuestion question={q} buzzer={buzzer} clockOffsetMs={state.clockOffsetMs} light={light} imageHeight={imageHeight}
+                    timer={q.deadlineAt !== null && <CountdownTimer deadlineAt={q.deadlineAt} clockOffsetMs={state.clockOffsetMs} size="lg" capSeconds={readingTimerCap} />} />
+                  <p className={`text-center text-xl ${light ? "text-slate-600" : "text-slate-300"}`}>正解者 {state.correctCountThisQuestion} / 参加者 {connectedCount}</p>
+                </>
               ) : (
                 <>
                   <div className={`flex items-center justify-between ${light ? "text-slate-500" : "text-slate-400"}`}>
@@ -142,7 +152,7 @@ export function GmRoomPage() {
                     ) : (
                       <>
                         {q.imageUrl && <img src={q.imageUrl} alt="" className={`min-h-0 ${imageHeight} w-auto max-w-full flex-1 rounded-2xl object-contain`} />}
-                        {q.prompt && (buzzerMode
+                        {q.prompt && (buzzerMode || readingMode
                           ? <p className={`w-full whitespace-pre-wrap break-words text-left font-bold leading-snug ${buzzerScreenPromptSizeClass(Array.from(q.prompt).length)}`}>{q.prompt}</p>
                           : <p className={`break-all text-center font-black leading-tight tracking-widest ${q.imageUrl ? "text-5xl" : "text-7xl"}`}>{q.prompt}</p>)}
                       </>
@@ -206,7 +216,7 @@ export function GmRoomPage() {
         {state.phase === "intro" && intro && (
           <Button variant="brand" size="lg" icon={ArrowRight} onClick={() => send({ type: "next" })}>{intro.index + 1 >= intro.total ? "第1問へ" : "次へ"}</Button>
         )}
-        {state.phase === "question" && buzzerMode && buzzer?.status === "ready" && (
+        {state.phase === "question" && (buzzerMode || readingMode) && buzzer?.status === "ready" && (
           <Button variant="brand" size="lg" icon={Play} onClick={() => { unlockAudio(); send({ type: "startReading" }); }}>読み上げ開始</Button>
         )}
         {state.phase === "question" && buzzerMode && buzzer?.status === "paused" && buzzer.queue.length > 0 && (

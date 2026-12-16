@@ -11,7 +11,8 @@ export interface QuestionSettings {
 }
 
 /** 問題セット全体の出題形式。早押しなら全問が早押し */
-export type QuestionSetMode = "anagram" | "buzzer";
+/** anagram: 文字で回答（自動判定） / buzzer: 早押し（口頭で回答、GM 判定） / reading: 問読みを聞いて文字で回答（自動判定） */
+export type QuestionSetMode = "anagram" | "buzzer" | "reading";
 
 /** GM がゲーム中に上書きできる設定。問題セットや問題ごとの設定より優先する */
 /** GM がゲーム中に上書きできる設定。全問共通の設定と同じ項目 */
@@ -26,7 +27,7 @@ export interface Question {
   imageUrl?: string;           // /api/images/<key>（R2 に保存した問題画像）
   explanationImageUrl?: string; // 問題結果画面に映す解説画像。出題中は参加者に送らない
   overrides?: Partial<QuestionSettings>;
-  audio?: QuestionAudio;       // 早押しの問読み音声。早押しモードでだけ使う
+  audio?: QuestionAudio;       // 問読み音声。早押しと問読みのモードでだけ使う
   judgeNote?: string;          // 早押しで GM の判定用端末にだけ出すメモ（複数行可）。前後の空白を除いた 1〜500 文字
   genre?: string;              // ジャンル制の早押しでだけ使う。前後の空白を除いた 1〜30 文字
 }

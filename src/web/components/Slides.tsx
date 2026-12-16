@@ -1,8 +1,8 @@
-import { Timer, Zap } from "lucide-react";
+import { Ear, Timer, Zap } from "lucide-react";
 import type { Question, QuestionSetMode, QuestionSettings } from "../../shared/types";
 import { isLightColor } from "../lib/color";
 import { buzzerSlidePromptSizeClass, introBodySizeClass } from "../lib/slideText";
-import { promptLength } from "../../shared/buzzer";
+import { promptLength, readsAloud } from "../../shared/buzzer";
 
 /**
  * GM 画面に映る見た目を模した 16:9 のスライドプレビュー。
@@ -11,8 +11,13 @@ import { promptLength } from "../../shared/buzzer";
 export function TitleSlidePreview({ name, coverImageUrl, questionCount, settings, mode = "anagram", audio = false, genreCount, compact = false }: {
   name: string; coverImageUrl?: string; questionCount: number; settings: QuestionSettings; mode?: QuestionSetMode; audio?: boolean; genreCount?: number; compact?: boolean;
 }) {
-  const timer = settings.timerMode === "none" ? "GMが締切" : settings.timerMode === "fixed" ? `${settings.timerSeconds}秒` : `正解後${settings.timerSeconds}秒`;
-  const rules = mode === "buzzer" ? (
+  const timer = settings.timerMode === "none" ? "GMが締切" : settings.timerMode === "fixed" ? `${mode === "reading" ? "読み終わり後" : ""}${settings.timerSeconds}秒` : `正解後${settings.timerSeconds}秒`;
+  const rules = mode === "reading" ? (
+    <>
+      全{questionCount}問 ・ <Ear className="inline h-[2.4cqw] w-[2.4cqw] align-[-0.15em]" aria-hidden /> 問読み{audio ? " ・ 音声付き" : ""} ・ {timer}
+      {settings.maxAttempts !== null && ` ・ お手付き${settings.maxAttempts}回まで`}
+    </>
+  ) : mode === "buzzer" ? (
     <>
       全{questionCount}問 ・ <Zap className="inline h-[2.4cqw] w-[2.4cqw] align-[-0.15em]" aria-hidden /> 早押し ・ {genreCount !== undefined ? `ジャンル選択 ・ ${genreCount} ジャンル${audio ? " ・ 音声付き" : ""}` : audio ? "音声付き" : `${settings.charsPerSecond}文字/秒`}
     </>
@@ -52,6 +57,8 @@ export function QuestionSlidePreview({ question, index, total, settings, backgro
   const hasImage = !!question.imageUrl;
   const light = !!background && isLightColor(background);
   const buzzer = mode === "buzzer";
+  // 早押し・問読みは問題文を読み上げる文章として左寄せで出す
+  const aloud = readsAloud(mode);
   // ジャンルは早押しだけ（アナグラムに切り替えると保存時に落ちる）。空白だけは未設定
   const genre = buzzer ? question.genre?.trim() : undefined;
   return (
@@ -72,7 +79,7 @@ export function QuestionSlidePreview({ question, index, total, settings, backgro
         </div>
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[2cqw]">
           {hasImage && <img src={question.imageUrl} alt="" className="min-h-0 w-auto max-w-full flex-1 rounded-[1.5cqw] object-contain" />}
-          {buzzer ? (
+          {aloud ? (
             <p className={`w-full whitespace-pre-wrap break-words text-left font-bold leading-snug ${question.prompt ? buzzerSlidePromptSizeClass(promptLength(question.prompt)) : "text-[4cqw] text-slate-500"}`}>
               {question.prompt || "問題文を入力"}
             </p>

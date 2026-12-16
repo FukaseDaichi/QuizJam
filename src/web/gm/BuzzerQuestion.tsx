@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Loader, Mic, Tag, Volume2, VolumeX, Zap } from "lucide-react";
 import type { BuzzerView, QuestionView } from "../../shared/messages";
 import { Button } from "../components/Button";
@@ -14,17 +15,19 @@ const STATUS_LABEL: Record<BuzzerView["status"], string> = {
 /**
  * GM 画面の早押し出題。問題文は全文を描画しておき、未表示の文字を透明にする（レイアウトが動かない）。
  * 画像はその上に出す。回答中は回答者と待ち行列を問題文の下に出す。
- * 問読み音声があれば読み込んでおき、早押しの状態に合わせて流す・止める。文字は音声のタイミング表で出す
+ * 問読み音声があれば読み込んでおき、早押しの状態に合わせて流す・止める。文字は音声のタイミング表で出す。
+ * 問読みモード（question.mode === "reading"）でも使う。早押しの表示の代わりに timer（残り時間）を右上に出す
  */
-export function BuzzerQuestion({ question, buzzer, clockOffsetMs, light, imageHeight }: {
-  question: QuestionView; buzzer: BuzzerView | null; clockOffsetMs: number; light: boolean; imageHeight: string;
+export function BuzzerQuestion({ question, buzzer, clockOffsetMs, light, imageHeight, timer }: {
+  question: QuestionView; buzzer: BuzzerView | null; clockOffsetMs: number; light: boolean; imageHeight: string; timer?: ReactNode;
 }) {
   const revealed = useRevealedCount(buzzer, question.audio?.revealAtMs, clockOffsetMs);
   const audio = useQuestionAudio(question.audio?.url);
   const { blocked } = useBuzzerAudio(audio.buffer, buzzer, clockOffsetMs);
   const chars = Array.from(question.prompt);
   const finished = buzzer?.status === "reading" && revealed >= chars.length;
-  const status = !buzzer ? "" : finished ? "読み上げ終了・早押し待ち" : STATUS_LABEL[buzzer.status];
+  const reading = question.mode === "reading";
+  const status = !buzzer ? "" : finished ? (reading ? "読み上げ終了" : "読み上げ終了・早押し待ち") : STATUS_LABEL[buzzer.status];
   const answering = buzzer?.status === "paused" ? buzzer.queue[0] : undefined;
   const waiting = buzzer?.status === "paused" ? buzzer.queue.slice(1) : [];
   const muted = light ? "text-slate-500" : "text-slate-400";
@@ -38,7 +41,10 @@ export function BuzzerQuestion({ question, buzzer, clockOffsetMs, light, imageHe
           {audio.status === "error" && <span className="inline-flex items-center gap-1 text-base text-red-400"><VolumeX size={18} aria-hidden />音声を読み込めません</span>}
           {blocked && <Button variant="secondary" icon={Volume2} onClick={unlockAudio}>音声を有効にする</Button>}
         </span>
-        <span className="inline-flex items-center gap-2 text-xl font-bold" aria-live="polite"><Zap size={20} aria-hidden />{status}</span>
+        <span className="inline-flex items-center gap-4">
+          <span className="inline-flex items-center gap-2 text-xl font-bold" aria-live="polite">{!reading && <Zap size={20} aria-hidden />}{status}</span>
+          {timer}
+        </span>
       </div>
       {question.genre && <GenreChip genre={question.genre} random={question.randomGenre} muted={muted} />}
       {question.genre && buzzer?.status === "ready" && (

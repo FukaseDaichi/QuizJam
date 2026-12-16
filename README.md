@@ -43,7 +43,7 @@ npm run deploy
 1. Cloudflare ダッシュボード → My Profile → API Tokens で「Edit Cloudflare Workers」テンプレートからトークンを作り、権限に「Account / D1 / Edit」を追加する
 2. GitHub リポジトリの Settings → Secrets and variables → Actions に `CLOUDFLARE_API_TOKEN` として登録する
 
-## 早押しの問読み音声
+## 問読み音声（早押し・問読み）
 
 `voice/sets/<セット名>.md` に台本（問題文と読み）を書き、Gemini 3.8 Flash TTS で読み上げ音声を作る。音声から問題文の各文字の表示時刻を作ってアプリに上げると、GM 画面が音声を流しながら文字を合わせて出す。手順と台本の書き方は `.claude/skills/quiz-tts/SKILL.md`。
 
@@ -63,7 +63,7 @@ npm run test:tts
 - Cloudflare Workers（Hono）: 静的配信、HTTP API、WebSocket 転送
 - Durable Object `Room`（SQLite）: ルームごとのゲーム進行。WebSocket Hibernation、Alarm で締切と24時間後の自動削除
 - D1 `quizjam-db`: 問題セット（企画名・設定・問題。画像は URL で参照）
-- R2 `quizjam-images`: 問題・解説・表紙の画像。`POST /api/images`（合言葉必須）でアップロードし `GET /api/images/<key>` で配信。ブラウザ側で長辺 1600px に縮小してから送る。早押しの問読み音声も同じバケットに `POST /api/audio` で置く
+- R2 `quizjam-images`: 問題・解説・表紙の画像。`POST /api/images`（合言葉必須）でアップロードし `GET /api/images/<key>` で配信。ブラウザ側で長辺 1600px に縮小してから送る。早押し・問読みの問読み音声も同じバケットに `POST /api/audio` で置く
 - React + Vite + Tailwind、lucide-react
 
 ```
@@ -115,4 +115,7 @@ GM 用 PC 1台、スマホ 2台以上で実施する。
 - [ ] 文の途中・間の直後・「問題！」の最中・全文表示後のそれぞれで押すと、音声と文字が同じ所で止まる
 - [ ] 不正解で再開すると、止まった文字の読み始めから音声が流れ、表示済みの文字は消えない
 - [ ] 読み上げ中に GM をリロードすると「音声を有効にする」が出て、押すと続きから流れる
+- [ ] 問読みの問題セット（出題形式＝問読み）で開始すると、タイトルスライドに「問読み ・ 読み終わり後n秒」と出る
+- [ ] 第1問を開くと、スマホは「まもなく問題を読み上げます」で入力欄が無効。「読み上げ開始」で GM 画面の問題文が一文字ずつ現れ、スマホの入力欄が使えるようになる（スマホに問題文は出ない）
+- [ ] 読み上げ中は残り時間が秒数のまま止まり、読み終わってから減り始める。読み上げ中に正解すると早い順にボーナスが付く
 - [ ] 絵文字アイコンが UI に無く、Noto Sans JP で表示されている

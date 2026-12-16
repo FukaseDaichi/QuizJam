@@ -1,7 +1,7 @@
 import type { Answer, BuzzerState, LeaderboardEntry, LiveSettings, Participant, Phase, QuestionSet, QuestionSetMode, QuestionSettings } from "../shared/types";
 import { resolveSettings } from "../shared/defaults";
 import { isCorrect } from "../shared/normalize";
-import { isFullyVoiced, playbackPositionMs, promptLength, revealedCount, type RevealTimeline } from "../shared/buzzer";
+import { isFullyVoiced, playbackPositionMs, promptLength, readingEndsAt, readsAloud, revealedCount, type RevealTimeline } from "../shared/buzzer";
 import { genreCounts, genresOf, isGenreSet, OFF_SPECIALTY_MULTIPLIER, SPECIALTY_COUNT, type GenreCount } from "../shared/genre";
 import type { BuzzerView, ErrorCode, GenreSelectView, IntroSlideView, IntroView, JudgeView, MyAnswerStatus, QuestionResultView, QuestionView, Role } from "../shared/messages";
 
@@ -19,7 +19,7 @@ export interface EngineState {
   answers: Answer[];
   /** GM による設定の上書き。ゲームをまたいで保持する */
   settingsOverride: Partial<LiveSettings>;
-  /** 早押しモードで出題中にだけ持つ。それ以外は null */
+  /** 早押し・問読みモードで出題中にだけ持つ（読み上げの進み具合。問読みでは queue などは空のまま）。それ以外は null */
   buzzer: BuzzerState | null;
   /** 出題した問題の位置（出題順）。ジャンル制で未出題を数えるのに使う */
   asked: number[];
@@ -105,6 +105,8 @@ export class GameEngine {
   get introIndex(): number { return this.s.introIndex; }
   get mode(): QuestionSetMode { return this.s.questionSet?.mode ?? "anagram"; }
   private get isBuzzer(): boolean { return this.mode === "buzzer"; }
+  /** 問読み: 問題文を読み上げ、参加者は文字で答える（判定は自動） */
+  private get isReading(): boolean { return this.mode === "reading"; }
   get isGenreMode(): boolean { return !!this.s.questionSet && isGenreSet(this.s.questionSet); }
 
   /** ジャンル制のセットを読み込み中（lobby 以外）なら、ジャンルごとの残り問題数。それ以外は null */
@@ -211,7 +213,8 @@ export class GameEngine {
     if (this.s.phase !== "question" || !this.s.questionSet || this.isBuzzer) return { changed: false, deadlineAt: before };
     const settings = this.settings();
     let after: number | null;
-    if (settings.timerMode === "none") after = null;
+    if (this.isReading) after = this.readingDeadline(before, now);
+    else if (settings.timerMode === "none") after = null;
     else if (settings.timerMode === "fixed") after = before ?? now + settings.timerSeconds * 1000;
     else after = before ?? (this.correctCount() > 0 ? now + settings.timerSeconds * 1000 : null);
     this.s.deadlineAt = after;
@@ -258,8 +261,8 @@ export class GameEngine {
     this.s.genrePick = null;
     this.s.phase = "question";
     this.s.questionStartedAt = now;
-    if (this.isBuzzer) {
-      // 早押しは締切を持たず、GM の「読み上げ開始」を待つ
+    if (readsAloud(this.mode)) {
+      // 早押し・問読みは GM の「読み上げ開始」を待つ。問読みの締切は読み上げ開始で決まる
       this.s.deadlineAt = null;
       this.s.buzzer = { status: "ready", readingStartedAt: null, revealedChars: 0, positionMs: 0, queue: [], lockedOut: [], sittingOut: [] };
     } else {
@@ -273,12 +276,15 @@ export class GameEngine {
     return { ...resolveSettings(this.s.questionSet, index), ...this.s.settingsOverride };
   }
 
-  /** 早押しモードでは参加者に問題文・ヒント・問読み音声を渡さない（スマホはボタン専用機） */
+  /**
+   * 早押しモードでは参加者に問題文・ヒント・問読み音声を渡さない（スマホはボタン専用機）。
+   * 問読みモードでは問題文と音声を渡さない（GM 画面と読み上げで出題する）。ヒントは渡し、読み上げ開始まで画面側で隠す
+   */
   currentQuestionView(role: Role = "gm"): QuestionView | null {
     const set = this.s.questionSet;
     if (!set || (this.s.phase !== "question" && this.s.phase !== "questionResult")) return null;
     const q = set.questions[this.s.currentIndex];
-    const hidden = this.isBuzzer && role !== "gm";
+    const hidden = readsAloud(this.mode) && role !== "gm";
     const genreMode = this.isGenreMode;
     return {
       index: this.s.currentIndex,
@@ -288,12 +294,12 @@ export class GameEngine {
       randomGenre: genreMode ? this.s.randomGenre : undefined,
       mode: this.mode,
       prompt: hidden ? "" : q.prompt,
-      hint: hidden ? undefined : q.hint,
+      hint: this.isBuzzer && role !== "gm" ? undefined : q.hint,
       imageUrl: q.imageUrl,
       background: set.slideBackground,
       deadlineAt: this.s.deadlineAt,
       maxAttempts: this.settings().maxAttempts,
-      audio: this.isBuzzer && role === "gm" ? q.audio : undefined,
+      audio: readsAloud(this.mode) && role === "gm" ? q.audio : undefined,
     };
   }
 
@@ -330,6 +336,8 @@ export class GameEngine {
     if (this.isBuzzer) return { kind: "rejected", code: "not_in_question" };
     const p = this.s.participants[participantId];
     if (!p) return { kind: "rejected", code: "forbidden" };
+    // 問読みは読み上げが始まるまで答えられない（まだ何も出ていない）
+    if (this.isReading && this.s.buzzer?.status === "ready") return { kind: "rejected", code: "not_reading" };
     if (this.s.deadlineAt !== null && now >= this.s.deadlineAt) return { kind: "rejected", code: "deadline_passed" };
 
     const idx = this.s.currentIndex;
@@ -495,7 +503,7 @@ export class GameEngine {
     if (this.s.phase !== "question") return false;
     const active = Object.values(this.s.participants).filter((p) => p.connected);
     if (active.length === 0) return false;
-    const b = this.s.buzzer;
+    const b = this.isBuzzer ? this.s.buzzer : null;
     if (b && this.isGenreMode) {
       // 得意ジャンルを選んでいて、今の問題から参加している人だけが対象
       const eligible = active.filter((p) => p.specialties && !b.sittingOut.includes(p.id));
@@ -531,14 +539,33 @@ export class GameEngine {
     };
   }
 
-  /** GM の「読み上げ開始」。ready のときだけ */
+  /** GM の「読み上げ開始」。ready のときだけ。問読みモードではここで締切が決まる */
   startReading(now: number): BuzzerView {
     const b = this.s.buzzer;
     if (!b || this.s.phase !== "question" || b.status !== "ready") throw new Error("not ready to read");
     b.status = "reading";
     b.readingStartedAt = now;
     b.positionMs = 0;   // 音声は「問題！」の頭から
+    if (this.isReading) this.s.deadlineAt = this.readingDeadline(this.s.deadlineAt, now);
     return this.buzzerView()!;
+  }
+
+  /**
+   * 問読みモードの締切。読み上げ前は無し。
+   * - fixed: 読み上げ中は「読み終わる時刻＋秒数」（読み上げ速度を変えたら取り直す）。読み終わった後は動いている締切を動かさない
+   * - afterFirstCorrect: アナグラムと同じく最初の正解から数える
+   * - none: 無し
+   */
+  private readingDeadline(before: number | null, now: number): number | null {
+    const b = this.s.buzzer;
+    if (!b || b.status === "ready") return null;
+    const settings = this.settings();
+    const secs = settings.timerSeconds * 1000;
+    if (settings.timerMode === "none") return null;
+    if (settings.timerMode === "afterFirstCorrect") return before ?? (this.correctCount() > 0 ? now + secs : null);
+    const end = readingEndsAt(this.timeline(b));
+    if (end !== null && end > now) return end + secs;
+    return before ?? now + secs;
   }
 
   /**
@@ -563,7 +590,7 @@ export class GameEngine {
   /** 参加者の早押し。受信順にキューへ。最初の1人で読み上げが止まる */
   buzz(participantId: string, now: number): BuzzOutcome {
     const b = this.s.buzzer;
-    if (!b || this.s.phase !== "question") return { kind: "rejected", code: "not_in_question" };
+    if (!b || !this.isBuzzer || this.s.phase !== "question") return { kind: "rejected", code: "not_in_question" };
     const me = this.s.participants[participantId];
     if (!me) return { kind: "rejected", code: "forbidden" };
     if (this.isGenreMode) {
@@ -588,7 +615,7 @@ export class GameEngine {
    */
   judge(participantId: string, correct: boolean, now: number): JudgeOutcome {
     const b = this.s.buzzer;
-    if (!b || this.s.phase !== "question" || b.status !== "paused" || b.queue.length === 0) throw new Error("nobody is answering");
+    if (!b || !this.isBuzzer || this.s.phase !== "question" || b.status !== "paused" || b.queue.length === 0) throw new Error("nobody is answering");
     if (b.queue[0] !== participantId) return { kind: "rejected", code: "invalid_state" };
     const p = this.s.participants[participantId];
     const idx = this.s.currentIndex;

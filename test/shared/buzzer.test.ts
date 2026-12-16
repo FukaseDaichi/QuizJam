@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isFullyVoiced, playbackPositionMs, promptLength, revealedCount, type RevealTimeline } from "../../src/shared/buzzer";
+import { isFullyVoiced, playbackPositionMs, promptLength, readingEndsAt, readsAloud, revealedCount, type RevealTimeline } from "../../src/shared/buzzer";
 
 const T0 = 1_700_000_000_000;
 
@@ -85,14 +85,44 @@ describe("isFullyVoiced", () => {
   const audio = { url: "/api/audio/a.mp3", revealAtMs: [0] };
   const q = (withAudio: boolean) => ({ id: "q", type: "anagram" as const, prompt: "あ", answers: ["い"], audio: withAudio ? audio : undefined });
 
-  it("is true only for a buzzer set whose every question has audio", () => {
+  it("is true only for a buzzer or reading set whose every question has audio", () => {
     expect(isFullyVoiced("buzzer", [q(true), q(true)])).toBe(true);
     expect(isFullyVoiced("buzzer", [q(true), q(false)])).toBe(false);
     expect(isFullyVoiced("anagram", [q(true)])).toBe(false);
+    expect(isFullyVoiced("reading", [q(true)])).toBe(true);
     expect(isFullyVoiced(undefined, [q(true)])).toBe(false);
   });
 
   it("is false for a set without questions", () => {
     expect(isFullyVoiced("buzzer", [])).toBe(false);
+  });
+});
+
+describe("readsAloud", () => {
+  it("is true for buzzer and reading", () => {
+    expect(readsAloud("buzzer")).toBe(true);
+    expect(readsAloud("reading")).toBe(true);
+    expect(readsAloud("anagram")).toBe(false);
+    expect(readsAloud(undefined)).toBe(false);
+  });
+});
+
+describe("readingEndsAt", () => {
+  const base: RevealTimeline = { status: "reading", readingStartedAt: 1000, revealedChars: 0, positionMs: 0, promptLength: 15, charsPerSecond: 5 };
+
+  it("is null unless reading", () => {
+    expect(readingEndsAt({ ...base, status: "ready", readingStartedAt: null })).toBeNull();
+    expect(readingEndsAt({ ...base, status: "paused", readingStartedAt: null })).toBeNull();
+  });
+
+  it("counts the remaining characters at the reading speed, rounding up", () => {
+    expect(readingEndsAt(base)).toBe(4000);
+    expect(readingEndsAt({ ...base, revealedChars: 5, charsPerSecond: 4 })).toBe(1000 + 2500);
+    expect(readingEndsAt({ ...base, promptLength: 1, charsPerSecond: 3 })).toBe(1000 + 334);
+  });
+
+  it("uses the last reveal time of the audio from the current position", () => {
+    expect(readingEndsAt({ ...base, promptLength: 3, revealAtMs: [800, 900, 2500] })).toBe(3500);
+    expect(readingEndsAt({ ...base, promptLength: 3, revealAtMs: [800, 900, 2500], positionMs: 900 })).toBe(1000 + 1600);
   });
 });

@@ -1403,3 +1403,117 @@ describe("GameEngine genre mode", () => {
     });
   });
 });
+
+describe("GameEngine reading mode", () => {
+  const PROMPT = "日本で一番高い山は何でしょう？";   // 15 文字。5 文字/秒で 3 秒
+  function makeReadingSet(overrides: Partial<QuestionSet["settings"]> = {}, questions?: QuestionSet["questions"]): QuestionSet {
+    return {
+      id: "rd", name: "問読み", mode: "reading",
+      settings: { ...DEFAULT_SETTINGS, charsPerSecond: 5, timerMode: "fixed", timerSeconds: 10, ...overrides },
+      questions: questions ?? [
+        { id: "r1", type: "anagram", prompt: PROMPT, answers: ["富士山"], hint: "静岡と山梨" },
+        { id: "r2", type: "anagram", prompt: "二番目は？", answers: ["北岳"] },
+      ],
+    };
+  }
+  let e: GameEngine;
+  beforeEach(() => {
+    e = GameEngine.create("RD0001");
+    e.addParticipant("p1", "みさき");
+    e.addParticipant("p2", "たろう");
+  });
+
+  it("opens in ready state without a deadline and hides the prompt (not the hint) from players", () => {
+    const view = startQuestions(e, makeReadingSet(), false, T0);
+    expect(view).toMatchObject({ mode: "reading", deadlineAt: null });
+    expect(e.buzzerView()).toMatchObject({ status: "ready", promptLength: 15, charsPerSecond: 5, queue: [] });
+    expect(e.currentQuestionView("gm")).toMatchObject({ prompt: PROMPT, hint: "静岡と山梨" });
+    expect(e.currentQuestionView("player")).toMatchObject({ prompt: "", hint: "静岡と山梨" });
+    expect(e.reconcileDeadline(T0 + 1000)).toEqual({ changed: false, deadlineAt: null });
+  });
+
+  it("rejects answers until reading starts, and buzzes always", () => {
+    startQuestions(e, makeReadingSet(), false, T0);
+    expect(e.submitAnswer("p1", "富士山", T0 + 100)).toEqual({ kind: "rejected", code: "not_reading" });
+    e.startReading(T0 + 1000);
+    expect(e.buzz("p1", T0 + 1100)).toEqual({ kind: "rejected", code: "not_in_question" });
+    expect(e.buzzerView()?.status).toBe("reading");
+  });
+
+  it("sets the fixed deadline to the end of reading plus timerSeconds", () => {
+    startQuestions(e, makeReadingSet(), false, T0);
+    e.startReading(T0 + 1000);
+    expect(e.deadlineAt).toBe(T0 + 1000 + 3000 + 10_000);
+  });
+
+  it("uses the last reveal time of the audio for the end of reading", () => {
+    const set = makeReadingSet({}, [{ id: "r1", type: "anagram", prompt: "あいう", answers: ["え"], audio: { url: "/api/audio/a.mp3", revealAtMs: [800, 900, 2500] } }]);
+    startQuestions(e, set, false, T0);
+    expect(e.currentQuestionView("gm")?.audio?.url).toBe("/api/audio/a.mp3");
+    expect(e.currentQuestionView("player")?.audio).toBeUndefined();
+    e.startReading(T0);
+    expect(e.deadlineAt).toBe(T0 + 2500 + 10_000);
+  });
+
+  it("accepts answers during reading with rank bonuses, and closes early when everyone is done", () => {
+    startQuestions(e, makeReadingSet(), false, T0);
+    e.startReading(T0);
+    expect(e.submitAnswer("p1", "ふじさん", T0 + 500)).toMatchObject({ kind: "wrong" });
+    expect(e.submitAnswer("p1", "富士山", T0 + 1500)).toMatchObject({ kind: "correct", correctRank: 1, points: 150 });
+    expect(e.allParticipantsDone()).toBe(false);
+    expect(e.submitAnswer("p2", "富士山", T0 + 2000)).toMatchObject({ kind: "correct", correctRank: 2, points: 130 });
+    expect(e.allParticipantsDone()).toBe(true);
+    expect(e.closeQuestion(T0 + 2000).results.map((r) => r.points)).toEqual([150, 130]);
+    expect(e.buzzerView()).toBeNull();
+  });
+
+  it("rejects answers after the deadline", () => {
+    startQuestions(e, makeReadingSet(), false, T0);
+    e.startReading(T0);
+    expect(e.submitAnswer("p1", "富士山", T0 + 13_000)).toEqual({ kind: "rejected", code: "deadline_passed" });
+  });
+
+  it("re-times the deadline when the reading speed changes mid-reading", () => {
+    startQuestions(e, makeReadingSet(), false, T0);
+    e.startReading(T0);
+    // 1 秒で 5 文字出たところで 10 文字/秒に。残り 10 文字は 1 秒
+    e.rebaseReading(T0 + 1000);
+    e.setSettingsOverride({ charsPerSecond: 10 });
+    expect(e.reconcileDeadline(T0 + 1000)).toEqual({ changed: true, deadlineAt: T0 + 1000 + 1000 + 10_000 });
+  });
+
+  it("keeps the running deadline once the reading has finished", () => {
+    startQuestions(e, makeReadingSet(), false, T0);
+    e.startReading(T0);
+    e.setSettingsOverride({ timerSeconds: 30 });
+    expect(e.reconcileDeadline(T0 + 5000)).toEqual({ changed: false, deadlineAt: T0 + 13_000 });
+  });
+
+  it("follows the other timer modes", () => {
+    startQuestions(e, makeReadingSet({ timerMode: "none" }), false, T0);
+    e.startReading(T0);
+    expect(e.deadlineAt).toBeNull();
+    e.endGame();
+    startQuestions(e, makeReadingSet({ timerMode: "afterFirstCorrect" }), false, T0);
+    e.startReading(T0);
+    expect(e.deadlineAt).toBeNull();
+    expect(e.submitAnswer("p1", "富士山", T0 + 2000)).toMatchObject({ kind: "correct", deadlineAt: T0 + 12_000, deadlineJustSet: true });
+  });
+
+  it("opens the next question in ready state again and the title slide carries the mode", () => {
+    const intro = e.start(makeReadingSet(), false);
+    expect(intro.slide).toMatchObject({ kind: "title", mode: "reading", audio: false });
+    e.next(T0);
+    e.startReading(T0);
+    e.closeQuestion(T0 + 1000);
+    const r = e.next(T0 + 2000);
+    expect(r.kind).toBe("question");
+    expect(e.buzzerView()?.status).toBe("ready");
+    expect(e.deadlineAt).toBeNull();
+  });
+
+  it("has no judge view", () => {
+    startQuestions(e, makeReadingSet(), false, T0);
+    expect(e.judgeView()).toBeNull();
+  });
+});

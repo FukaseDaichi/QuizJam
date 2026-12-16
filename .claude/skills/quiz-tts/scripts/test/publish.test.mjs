@@ -121,11 +121,19 @@ test("runPublish: セット名か問題セットが無ければ CommandError", a
   await assert.rejects(runPublish(ctx, { setName: "movie", ...target }), /question-sets\/movie\.json/);
 });
 
-test("runPublish: 早押しモードでない問題セットは CommandError（取り込むと音声が落ちる）", async () => {
+test("runPublish: 早押し・問読みモードでない問題セットは CommandError（取り込むと音声が落ちる）", async () => {
   const { ctx, uploads, setFile } = setup();
   fs.writeFileSync(setFile, formatQuestionSet({ ...SET, mode: undefined }));
   await assert.rejects(runPublish(ctx, { setName: "movie", ...target }), /buzzer/);
   assert.equal(uploads.length, 0);
+});
+
+test("runPublish: 問読みモードの問題セットにも書き込める", async () => {
+  const { ctx, setFile } = setup();
+  fs.writeFileSync(setFile, formatQuestionSet({ ...SET, mode: "reading" }));
+  const r = await runPublish(ctx, { setName: "movie", ...target });
+  assert.deepEqual(r.published.sort(), ["Q01", "Q02"]);
+  assert.equal(JSON.parse(fs.readFileSync(setFile, "utf8")).questions[0].audio.revealAtMs.length, 3);
 });
 
 test("runPublish: 応答の url が無いか、上げた mp3 の SHA-256 と合わなければ失敗にする", async () => {

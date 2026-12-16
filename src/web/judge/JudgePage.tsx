@@ -76,7 +76,7 @@ export function JudgePage() {
 
   const pairing = pairCode !== null && token === null && pairError === null;
   const judge = state.judge;
-  const questioning = state.ready && state.phase === "question" && judge !== null && state.settings.mode !== "anagram";
+  const questioning = state.ready && state.phase === "question" && judge !== null && state.settings.mode === "buzzer";
 
   let body: ReactNode;
   if (state.judgeRevoked) {
@@ -87,7 +87,7 @@ export function JudgePage() {
     body = <Notice icon={WifiOff} text="接続できませんでした。再読み込みしてください" />;
   } else if (pairing || !state.ready) {
     body = <p className="text-center text-slate-500">接続しています…</p>;
-  } else if (state.settings.mode === "anagram") {
+  } else if (state.settings.mode === "anagram" || state.settings.mode === "reading") {
     body = <Notice icon={Gavel} text="このセットは自動判定です" />;
   } else if (questioning) {
     body = <JudgeQuestion judge={judge} buzzer={state.buzzer} clockOffsetMs={state.clockOffsetMs} send={send} />;

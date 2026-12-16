@@ -44,8 +44,8 @@ export async function runPublish(ctx, { setName, baseUrl, passphrase } = {}) {
     throw new CommandError(`${rel(ctx, setFile)} を読めません: ${err.message}`);
   }
   if (!Array.isArray(set?.questions)) throw new CommandError(`${rel(ctx, setFile)} に questions がありません`);
-  // 問読み音声は早押しモードでだけ保存される。ほかのモードでは取り込んだときに落ちる
-  if (set.mode !== "buzzer") throw new CommandError(`${rel(ctx, setFile)} は早押しモード（"mode": "buzzer"）ではありません`);
+  // 問読み音声は早押し・問読みモードでだけ保存される。アナグラムでは取り込んだときに落ちる
+  if (set.mode !== "buzzer" && set.mode !== "reading") throw new CommandError(`${rel(ctx, setFile)} は早押し・問読みモード（"mode": "buzzer" か "reading"）ではありません`);
   const dir = setDir(ctx, setName);
   const timing = readTiming(path.join(dir, "timing.json"), setName);
   const result = { published: [], stale: [], failed: [] };

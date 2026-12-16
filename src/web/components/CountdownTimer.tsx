@@ -2,14 +2,23 @@ import { useEffect, useState } from "react";
 import { Timer } from "lucide-react";
 import { remainingSeconds } from "../lib/time";
 
-export function CountdownTimer({ deadlineAt, clockOffsetMs, size = "md" }: { deadlineAt: number | null; clockOffsetMs: number; size?: "md" | "lg" }) {
-  const [sec, setSec] = useState(() => remainingSeconds(deadlineAt, clockOffsetMs));
+/**
+ * 残り秒数。capSeconds を渡すと、残りがそれより長い間はその秒数で止めて見せる
+ * （問読みの締切は「読み終わり＋秒数」なので、読み上げ中は減らさず、読み終わってから数える）
+ */
+export function CountdownTimer({ deadlineAt, clockOffsetMs, size = "md", capSeconds }: { deadlineAt: number | null; clockOffsetMs: number; size?: "md" | "lg"; capSeconds?: number }) {
+  const read = () => {
+    const s = remainingSeconds(deadlineAt, clockOffsetMs);
+    return s !== null && capSeconds !== undefined ? Math.min(s, capSeconds) : s;
+  };
+  const [sec, setSec] = useState(read);
   useEffect(() => {
-    setSec(remainingSeconds(deadlineAt, clockOffsetMs));
+    setSec(read());
     if (deadlineAt === null) return;
-    const id = setInterval(() => setSec(remainingSeconds(deadlineAt, clockOffsetMs)), 200);
+    const id = setInterval(() => setSec(read()), 200);
     return () => clearInterval(id);
-  }, [deadlineAt, clockOffsetMs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deadlineAt, clockOffsetMs, capSeconds]);
 
   const text = sec === null ? "--" : `${sec}`;
   const urgent = sec !== null && sec <= 5;

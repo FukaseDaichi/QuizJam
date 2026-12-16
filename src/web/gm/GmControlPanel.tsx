@@ -70,6 +70,8 @@ function SettingsForm({ settings, send }: { settings: SettingsView; send: (msg: 
   const [applied, setApplied] = useState(false);
   // 早押しでは制限時間・お手付き上限・正解順ボーナスが効かないので欄を出さない
   const buzzer = settings.mode === "buzzer";
+  // 問読みはアナグラムの欄に読み上げ速度を足す
+  const reading = settings.mode === "reading";
 
   const effectiveMode = timerMode || eff?.timerMode;
   const ph = (v: number | null | undefined) => (eff ? (v === null ? "無制限" : String(v)) : "セットの設定");
@@ -134,7 +136,7 @@ function SettingsForm({ settings, send }: { settings: SettingsView; send: (msg: 
             </label>
           </div>
         )}
-        {buzzer && (
+        {(buzzer || reading) && (
           <div>
             <label className="block text-sm text-slate-400" htmlFor="live-cps">読み上げ速度（文字/秒）</label>
             <input id="live-cps" type="number" min={1} max={30} step={1} inputMode="numeric" value={charsPerSecond} onChange={(e) => setCharsPerSecond(e.target.value)} className={inputClass} placeholder={ph(eff?.charsPerSecond)} />
@@ -157,7 +159,7 @@ function SettingsForm({ settings, send }: { settings: SettingsView; send: (msg: 
       )}
       <Button type="submit" variant="primary" className="mt-5 w-full">適用する</Button>
       <p className="mt-2 text-sm text-slate-400" aria-live="polite">
-        {applied ? "適用しました。" : ""}空欄はセットの設定を使います。{buzzer ? "読み上げ速度は今の問題にもすぐ反映されます（音声付きの問題には効きません）" : "今の問題にもすぐ反映され、制限時間は締切が無ければ今から数えます"}
+        {applied ? "適用しました。" : ""}空欄はセットの設定を使います。{buzzer ? "読み上げ速度は今の問題にもすぐ反映されます（音声付きの問題には効きません）" : reading ? "今の問題にもすぐ反映されます。読み上げ中の固定カウントダウンは読み終わりから数え直します（読み上げ速度は音声付きの問題には効きません）" : "今の問題にもすぐ反映され、制限時間は締切が無ければ今から数えます"}
       </p>
       {Object.keys(o).length > 0 && (
         <button type="button" onClick={clearAll} className="mt-2 text-xs font-bold text-slate-400 underline hover:text-slate-200">上書きをすべて解除</button>

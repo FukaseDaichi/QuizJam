@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Check, Crown, Lightbulb, Send, Tag, Users, X } from "lucide-react";
+import { Check, Crown, Ear, Lightbulb, Send, Tag, Users, X } from "lucide-react";
 import { useRoomSocket } from "../lib/useRoomSocket";
 import { storage } from "../lib/storage";
 import { Button } from "../components/Button";
@@ -33,6 +33,8 @@ export function PlayPage() {
 
   // 問題が切り替わったら入力をクリアしてフォーカス。ヒントは隠し直す
   useEffect(() => { setText(""); setShowHint(false); inputRef.current?.focus(); }, [state.question?.index]);
+  // 問読みは読み上げ開始まで入力欄が無効なので、始まったらフォーカスし直す
+  useEffect(() => { if (state.buzzer?.status === "reading") inputRef.current?.focus(); }, [state.buzzer?.status]);
   // 不正解で揺らす
   useEffect(() => {
     if (state.lastAnswerResult && !state.lastAnswerResult.correct) {
@@ -51,8 +53,13 @@ export function PlayPage() {
   const status = me?.status;
   const q = state.question;
   const remaining = q?.maxAttempts == null ? null : Math.max(0, q.maxAttempts - (status?.attemptsUsed ?? 0));
-  const canAnswer = state.phase === "question" && !status?.correct && (remaining === null || remaining > 0);
   const buzzerMode = q?.mode === "buzzer";
+  // 問読み: 問題文はスマホに出さない（GM 画面と読み上げで出題）。読み上げが始まるまでは答えられない
+  const readingMode = q?.mode === "reading";
+  const waitingRead = readingMode && state.buzzer?.status === "ready";
+  // 固定カウントダウンは読み終わってから数えるので、読み上げ中は秒数で止めて見せる
+  const readingTimerCap = readingMode && state.settings.effective?.timerMode === "fixed" ? state.settings.effective.timerSeconds : undefined;
+  const canAnswer = state.phase === "question" && !waitingRead && !status?.correct && (remaining === null || remaining > 0);
   // ジャンル制で得意ジャンルが未選択なら、ほかの表示の代わりに選択画面を出す（ロビー・最終結果では出さない）
   const picking = state.genres !== null && !!me && me.specialties === undefined
     && (state.phase === "intro" || state.phase === "question" || state.phase === "questionResult" || state.phase === "genreSelect");
@@ -106,7 +113,13 @@ export function PlayPage() {
                 className={`qj-pop mt-2 w-full rounded-xl bg-slate-100 object-contain ${q.prompt ? "max-h-56" : "max-h-[50vh]"}`} />
             )}
             {q.prompt && <p className="qj-pop mt-2 break-all text-4xl font-black leading-tight tracking-wider">{q.prompt}</p>}
-            {q.hint && (
+            {readingMode && (
+              <p key={waitingRead ? "wait" : "read"} className="qj-pop mt-2 inline-flex items-center gap-2 text-xl font-black leading-tight">
+                <Ear size={24} className="shrink-0 text-purple-500" aria-hidden />
+                {waitingRead ? "まもなく問題を読み上げます" : "画面を見て、読み上げを聞いて答えてください"}
+              </p>
+            )}
+            {q.hint && !waitingRead && (
               <div className="mt-3">
                 <button
                   type="button" onClick={() => setShowHint((v) => !v)} aria-expanded={showHint}
@@ -117,7 +130,8 @@ export function PlayPage() {
                 {showHint && <p className="qj-pop mt-2 text-slate-600">ヒント: {q.hint}</p>}
               </div>
             )}
-            <div className="mt-4"><CountdownTimer deadlineAt={q.deadlineAt} clockOffsetMs={state.clockOffsetMs} /></div>
+            {/* 問読みは読み上げ開始まで締切が無いので、残り時間を出さない */}
+            {!(readingMode && q.deadlineAt === null) && <div className="mt-4"><CountdownTimer deadlineAt={q.deadlineAt} clockOffsetMs={state.clockOffsetMs} capSeconds={readingTimerCap} /></div>}
           </Card>
 
           {status?.correct ? (
@@ -132,7 +146,7 @@ export function PlayPage() {
               <input
                 ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} disabled={!canAnswer}
                 className="h-14 rounded-xl border border-slate-300 bg-white px-4 text-2xl outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 disabled:bg-slate-100"
-                placeholder={canAnswer ? "答えを入力" : "回答できません"} autoComplete="off" enterKeyHint="send"
+                placeholder={canAnswer ? "答えを入力" : waitingRead ? "読み上げが始まったら入力できます" : "回答できません"} autoComplete="off" enterKeyHint="send"
               />
               <Button type="submit" variant="brand" size="lg" icon={Send} disabled={!canAnswer || !text.trim()}>回答する</Button>
               <div className="flex items-center justify-between text-sm">

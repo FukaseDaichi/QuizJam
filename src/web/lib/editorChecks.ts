@@ -1,6 +1,6 @@
 import type { IntroSlide, Question, QuestionSetMode, QuestionSettings } from "../../shared/types";
 import { MAX_INTRO_SLIDES } from "../../shared/validateQuestionSet";
-import { promptLength } from "../../shared/buzzer";
+import { promptLength, readsAloud } from "../../shared/buzzer";
 import { MIN_GENRES, genresOf } from "../../shared/genre";
 
 /** 編集画面で選択中のスライド。"title" がタイトル、{ intro } が説明スライド、数値が問題のインデックス */
@@ -22,9 +22,9 @@ export function introEmpty(s: IntroSlide): boolean {
   return !s.heading?.trim() && !s.body?.trim() && !s.imageUrl;
 }
 
-/** 早押しでは問題文が必須（画像だけでは読み上げられない）。アナグラムは画像があれば出題文を省略できる */
+/** 早押し・問読みでは問題文が必須（画像だけでは読み上げられない）。アナグラムは画像があれば出題文を省略できる */
 export function questionIncomplete(q: Question, mode: QuestionSetMode = "anagram"): boolean {
-  const noPrompt = mode === "buzzer" ? !q.prompt.trim() : !q.prompt.trim() && !q.imageUrl;
+  const noPrompt = readsAloud(mode) ? !q.prompt.trim() : !q.prompt.trim() && !q.imageUrl;
   return noPrompt || !q.answers.some((a) => a.trim());
 }
 
@@ -38,7 +38,7 @@ export function findProblem(d: EditorDraft): { slide: Selection; message: string
   }
   for (const [i, q] of d.questions.entries()) {
     if (!q.answers.some((a) => a.trim())) return { slide: i, message: `第${i + 1}問の正解を入力してください` };
-    if (d.mode === "buzzer") {
+    if (readsAloud(d.mode)) {
       if (!q.prompt.trim()) return { slide: i, message: `第${i + 1}問の問題文を入力してください` };
       // 音声のタイミング表は問題文の 1 文字ごと。アナグラムに切り替えて問題文を直した後などに合わなくなる
       if (q.audio && q.audio.revealAtMs.length !== promptLength(q.prompt.trim())) {

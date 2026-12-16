@@ -1,12 +1,12 @@
 import type { IntroSlide, Question, QuestionAudio, QuestionSet, QuestionSetMode, QuestionSettings } from "./types";
 import { DEFAULT_SETTINGS } from "./defaults";
-import { promptLength } from "./buzzer";
+import { promptLength, readsAloud } from "./buzzer";
 import { MAX_GENRE_LENGTH, MIN_GENRES, genresOf } from "./genre";
 
 export type QuestionSetInput = Omit<QuestionSet, "id">;
 
 const TIMER_MODES = new Set(["fixed", "afterFirstCorrect", "none"]);
-const MODES = new Set<QuestionSetMode>(["anagram", "buzzer"]);
+const MODES = new Set<QuestionSetMode>(["anagram", "buzzer", "reading"]);
 
 export const MIN_CHARS_PER_SECOND = 1;
 export const MAX_CHARS_PER_SECOND = 30;
@@ -100,7 +100,7 @@ export function validateQuestionSetInput(x: unknown): QuestionSetInput | { error
   let mode: QuestionSetMode | undefined;
   if (o.mode !== undefined && o.mode !== null) {
     if (!MODES.has(o.mode as QuestionSetMode)) return { error: "mode invalid" };
-    if (o.mode === "buzzer") mode = "buzzer";   // anagram は既定なので省略する
+    if (o.mode !== "anagram") mode = o.mode as QuestionSetMode;   // anagram は既定なので省略する
   }
   const settings = validateSettings(o.settings ?? {}, false);
   if ("error" in settings) return settings;
@@ -122,8 +122,8 @@ export function validateQuestionSetInput(x: unknown): QuestionSetInput | { error
     // 出題文は画像があれば省略できる（画像の中に文字が描かれている問題）
     if (qq.prompt !== undefined && typeof qq.prompt !== "string") return { error: `questions[${i}].prompt invalid` };
     const prompt = typeof qq.prompt === "string" ? qq.prompt.trim() : "";
-    // 早押しは読み上げる文章が要るので、画像があっても問題文を省略できない
-    if (prompt.length === 0 && (mode === "buzzer" || !imageUrl)) return { error: `questions[${i}].prompt is required` };
+    // 早押し・問読みは読み上げる文章が要るので、画像があっても問題文を省略できない
+    if (prompt.length === 0 && (readsAloud(mode) || !imageUrl)) return { error: `questions[${i}].prompt is required` };
     if (!Array.isArray(qq.answers) || qq.answers.length === 0 || !qq.answers.every((a) => typeof a === "string" && a.length > 0)) {
       return { error: `questions[${i}].answers must be a non-empty string array` };
     }
@@ -133,9 +133,9 @@ export function validateQuestionSetInput(x: unknown): QuestionSetInput | { error
       if ("error" in v) return { error: `questions[${i}].${v.error}` };
       overrides = v;
     }
-    // 問読み音声は早押しでだけ使う。ほかのモードでは保存しない
+    // 問読み音声は早押し・問読みでだけ使う。アナグラムでは保存しない
     let audio: QuestionAudio | undefined;
-    if (mode === "buzzer" && qq.audio !== undefined && qq.audio !== null) {
+    if (readsAloud(mode) && qq.audio !== undefined && qq.audio !== null) {
       const a = validateAudio(qq.audio, prompt);
       if ("error" in a) return { error: `questions[${i}].${a.error}` };
       audio = a;
